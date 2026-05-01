@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HODL – Das Bitcoin-Schutzspiel</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --gold: #f7c948;
+    --gold-dark: #c49a1a;
+    --gold-glow: #ffe082;
+    --btc-orange: #f7931a;
+    --bg-deep: #0a0c14;
+    --bg-panel: #0f1220;
+    --panel-border: #1e2540;
+    --cyan: #00e5ff;
+    --red: #ff3d3d;
+    --green: #39ff6a;
+    --text: #c8d4f0;
+    --shield-blue: #3af;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  /* ── Header ── */
+  #header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 20px;
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--panel-border);
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  #header h1 {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 1.6rem;
+    color: var(--gold);
+    text-shadow: 0 0 18px var(--gold-dark), 0 0 4px #fff8;
+    letter-spacing: 4px;
+  }
+
+  .hud-box {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 90px;
+  }
+  .hud-label {
+    font-size: .6rem;
+    color: #556;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+  .hud-val {
+    font-family: 'Orbitron', monospace;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  #score-val  { color: var(--gold); }
+  #lives-val  { color: var(--red); }
+  #coins-val  { color: var(--btc-orange); }
+  #level-val  { color: var(--cyan); }
+
+  /* ── Game area ── */
+  #game-wrap {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  canvas#game-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+
+  /* ── Overlays ── */
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,12,20,.85);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    gap: 18px;
+  }
+  .overlay h2 {
+    font-family: 'Orbitron', monospace;
+    font-size: 2.4rem;
+    font-weight: 900;
+    color: var(--gold);
+    text-shadow: 0 0 30px var(--gold-dark);
+    letter-spacing: 6px;
+  }
+  .overlay p { color: var(--text); font-size: .9rem; line-height: 1.6; text-align: center; max-width: 380px; }
+  .overlay button {
+    margin-top: 10px;
+    padding: 12px 40px;
+    font-family: 'Orbitron', monospace;
+    font-size: .95rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    background: linear-gradient(135deg, var(--gold-dark), var(--gold));
+    color: #000;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: transform .1s, box-shadow .1s;
+    box-shadow: 0 0 20px var(--gold-dark);
+  }
+  .overlay button:hover {
+    transform: scale(1.04);
+    box-shadow: 0 0 34px var(--gold);
+  }
+  .copyright {
+    position: absolute;
+    bottom: 8px;
+    font-size: .62rem;
+    color: #334;
+    letter-spacing: 1px;
+  }
+
+  #footer-bar {
+    background: var(--bg-panel);
+    border-top: 1px solid var(--panel-border);
+    padding: 4px 16px;
+    font-size: .62rem;
+    color: #334;
+    text-align: center;
+    flex-shrink: 0;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header HUD -->
+<div id="header">
+  <h1>₿ HODL</h1>
+  <div class="hud-box"><span class="hud-label">Score</span><span class="hud-val" id="score-val">0</span></div>
+  <div class="hud-box"><span class="hud-label">Level</span><span class="hud-val" id="level-val">1</span></div>
+  <div class="hud-box"><span class="hud-label">Coins</span><span class="hud-val" id="coins-val">0 ₿</span></div>
+  <div class="hud-box"><span class="hud-label">Leben</span><span class="hud-val" id="lives-val">♥♥♥</span></div>
+</div>
+
+<!-- Game Canvas -->
+<div id="game-wrap">
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Start overlay -->
+  <div class="overlay" id="overlay-start">
+    <h2>₿ HODL</h2>
+    <p>Schütze deinen Bitcoin-Tresor vor Kursblitzen!<br>
+       Bewege das Schutzschild mit den <strong>Pfeiltasten</strong> oder <strong>WASD</strong>.<br>
+       Miner an den Rändern schürfen neue Coins für dich. 🪙</p>
+    <button id="btn-start">HODL STARTEN</button>
+    <p class="copyright">© Realschule Weilheim – Schulprojekt Frank Steyer</p>
+  </div>
+
+  <!-- Game over overlay -->
+  <div class="overlay" id="overlay-gameover" style="display:none">
+    <h2>REKT! 💥</h2>
+    <p id="gameover-msg">Dein Tresor wurde geleert!</p>
+    <button id="btn-restart">NOCHMAL HODLN</button>
+    <p class="copyright">© Realschule Weilheim – Schulprojekt Frank Steyer</p>
+  </div>
+</div>
+
+<div id="footer-bar">© Realschule Weilheim | Schulprojekt | Frank Steyer | Puffer-Spiel HODL</div>
+
+<script>
+// ════════════════════════════════════════════════════
+//  HODL – Bitcoin-Schutzspiel
+//  © Realschule Weilheim – Schulprojekt Frank Steyer
+// ════════════════════════════════════════════════════
+
+const canvas = document.getElementById('game-canvas');
+const ctx    = canvas.getContext('2d');
+const wrap   = document.getElementById('game-wrap');
+
+// ── HUD references ──
+const scoreEl = document.getElementById('score-val');
+const levelEl = document.getElementById('level-val');
+const coinsEl = document.getElementById('coins-val');
+const livesEl = document.getElementById('lives-val');
+
+// ── Resize canvas ──
+function resizeCanvas() {
+  canvas.width  = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+window.addEventListener('resize', () => { resizeCanvas(); initPositions(); });
+resizeCanvas();
+
+// ════════════════════════════════════════
+//  GAME STATE
+// ════════════════════════════════════════
+let state = 'start'; // 'start' | 'playing' | 'gameover'
+let score = 0, level = 1, lives = 3, coins = 0;
+let bolts = [], particles = [], miners = [], flyingCoins = [], vaultCoins = [];
+let shieldAngle = 0;   // radians, shield orbits vault center
+let shieldDeg   = 270; // keyboard target in degrees
+let lastTime    = 0;
+let boltTimer   = 0, minerTimer = 0, levelTimer = 0;
+let shieldHitFlash = 0;  // countdown frames for flash
+
+// ── Key state ──
+const keys = {};
+document.addEventListener('keydown', e => {
+  keys[e.key] = true;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+});
+document.addEventListener('keyup', e => keys[e.key] = false);
+
+// ── Vault / screen layout ──
+let V = {}; // vault geometry, updated in initPositions
+function initPositions() {
+  const W = canvas.width, H = canvas.height;
+  V = {
+    cx: W * .5,
+    cy: H * .52,
+    r:  Math.min(W, H) * .11,   // vault radius
+    shieldR: Math.min(W, H) * .165, // shield orbit radius
+    shieldW: Math.min(W, H) * .09,  // shield arc half-width
+  };
+}
+initPositions();
+
+// ════════════════════════════════════════
+//  MINERS
+// ════════════════════════════════════════
+const MINER_SIDES = ['top','bottom','left','right'];
+
+function spawnMiners() {
+  miners = [];
+  const W = canvas.width, H = canvas.height;
+  for (let i = 0; i < 4; i++) {
+    const side = MINER_SIDES[i];
+    miners.push({
+      side,
+      t: Math.random(),    // 0..1 position along side
+      dt: (Math.random() > .5 ? 1 : -1) * (.2 + Math.random() * .3),
+      frame: Math.floor(Math.random() * 60),
+      mineTimer: 80 + Math.random() * 120,
+      pickAnim: 0,
+    });
+  }
+}
+
+function getMinerXY(m) {
+  const W = canvas.width, H = canvas.height;
+  const margin = 28;
+  switch (m.side) {
+    case 'top':    return { x: margin + m.t * (W - 2*margin), y: margin };
+    case 'bottom': return { x: margin + m.t * (W - 2*margin), y: H - margin };
+    case 'left':   return { x: margin, y: margin + m.t * (H - 2*margin) };
+    case 'right':  return { x: W - margin, y: margin + m.t * (H - 2*margin) };
+  }
+}
+
+function updateMiners(dt) {
+  for (const m of miners) {
+    m.frame++;
+    m.t += m.dt * dt * .015;
+    if (m.t > 1) { m.t = 1; m.dt *= -1; }
+    if (m.t < 0) { m.t = 0; m.dt *= -1; }
+    m.mineTimer -= dt * 60;
+    if (m.pickAnim > 0) m.pickAnim -= dt * 60;
+    if (m.mineTimer <= 0) {
+      m.mineTimer = 90 + Math.random() * 150 - level * 8;
+      m.pickAnim = 20;
+      const pos = getMinerXY(m);
+      flyingCoins.push({
+        x: pos.x, y: pos.y,
+        tx: V.cx + (Math.random()-.5)*V.r*.6,
+        ty: V.cy + (Math.random()-.5)*V.r*.6,
+        prog: 0,
+        bounceH: 60 + Math.random()*60,
+      });
+    }
+  }
+}
+
+function drawMiner(m) {
+  const { x, y } = getMinerXY(m);
+  const bob = Math.sin(m.frame * .12) * 2;
+  const pickSwing = m.pickAnim > 0 ? -Math.sin((1 - m.pickAnim/20) * Math.PI) * .7 : 0;
+
+  ctx.save();
+  ctx.translate(x, y + bob);
+
+  // Body
+  ctx.fillStyle = '#e67e22';
+  roundRect(ctx, -9, -2, 18, 14, 3);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = '#f0c080';
+  ctx.beginPath(); ctx.ellipse(0, -10, 7, 7, 0, 0, Math.PI*2); ctx.fill();
+
+  // Hard hat
+  ctx.fillStyle = '#f7c948';
+  ctx.beginPath();
+  ctx.ellipse(0, -14, 8, 4, 0, Math.PI, Math.PI*2); ctx.fill();
+  ctx.fillRect(-8, -14, 16, 3);
+
+  // Pickaxe
+  ctx.save();
+  ctx.translate(10, -4);
+  ctx.rotate(pickSwing + .3);
+  ctx.strokeStyle = '#aaa'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(12,-8); ctx.stroke();
+  ctx.fillStyle = '#7f8c8d';
+  ctx.beginPath();
+  ctx.moveTo(12,-8); ctx.lineTo(16,-4); ctx.lineTo(10,-2); ctx.closePath(); ctx.fill();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+// ════════════════════════════════════════
+//  FLYING COINS (miner → vault)
+// ════════════════════════════════════════
+function updateFlyingCoins(dt) {
+  for (let i = flyingCoins.length - 1; i >= 0; i--) {
+    const c = flyingCoins[i];
+    c.prog += dt * .7;
+    if (c.prog >= 1) {
+      flyingCoins.splice(i, 1);
+      // land in vault
+      vaultCoins.push({
+        x: c.tx + (Math.random()-.5)*V.r*.4,
+        y: c.ty + (Math.random()-.5)*V.r*.4,
+        scale: 1,
+        bounce: 8,
+      });
+      coins++;
+      score += 10;
+      updateHUD();
+    }
+  }
+}
+
+function drawFlyingCoin(c) {
+  const t = c.prog;
+  // arc trajectory
+  const x = c.x + (c.tx - c.x) * t;
+  const arc = Math.sin(t * Math.PI) * c.bounceH;
+  const y = c.y + (c.ty - c.y) * t - arc;
+  drawBitcoin(x, y, 10 + Math.sin(t * Math.PI) * 4, t * Math.PI * 4);
+}
+
+// ════════════════════════════════════════
+//  VAULT COINS (static stack inside vault)
+// ════════════════════════════════════════
+function updateVaultCoins() {
+  for (const c of vaultCoins) {
+    if (c.bounce > 0) c.bounce -= 2;
+  }
+}
+
+function drawVaultCoins() {
+  for (const c of vaultCoins) {
+    const y = c.y - Math.max(0, Math.sin(c.bounce/8 * Math.PI) * c.bounce);
+    drawBitcoin(c.x, y, 13, 0);
+  }
+}
+
+// ════════════════════════════════════════
+//  BOLTS (lightning attacks)
+// ════════════════════════════════════════
+function spawnBolt() {
+  const angle = Math.random() * Math.PI * 2;
+  const dist  = Math.max(canvas.width, canvas.height) * .75;
+  bolts.push({
+    x: V.cx + Math.cos(angle) * dist,
+    y: V.cy + Math.sin(angle) * dist,
+    tx: V.cx, ty: V.cy,
+    angle,
+    speed: 180 + level * 25 + Math.random() * 80,
+    r: 8,
+    alive: true,
+    blocked: false,
+    blockTimer: 0,
+    zigzag: [],
+    zigTimer: 0,
+  });
+}
+
+function updateBolts(dt) {
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    if (b.blocked) {
+      b.blockTimer -= dt * 60;
+      if (b.blockTimer <= 0) bolts.splice(i, 1);
+      continue;
+    }
+    // move toward vault
+    const dx = b.tx - b.x, dy = b.ty - b.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist < 14) {
+      // hit vault!
+      spawnExplosion(b.x, b.y, '#ff3d3d');
+      bolts.splice(i, 1);
+      lives = Math.max(0, lives - 1);
+      updateHUD();
+      if (lives <= 0) endGame();
+      continue;
+    }
+    b.x += (dx/dist) * b.speed * dt;
+    b.y += (dy/dist) * b.speed * dt;
+    b.zigTimer += dt * 60;
+    if (b.zigTimer > 4) {
+      b.zigTimer = 0;
+      b.zigzag.push({ x: b.x, y: b.y });
+      if (b.zigzag.length > 12) b.zigzag.shift();
+    }
+
+    // Shield collision
+    if (checkShieldHit(b)) {
+      spawnExplosion(b.x, b.y, '#3af');
+      bolts.splice(i, 1);
+      score += 50 * level;
+      shieldHitFlash = 12;
+      updateHUD();
+    }
+  }
+}
+
+function checkShieldHit(b) {
+  // Shield arc: positioned at shieldAngle on orbit
+  const sx = V.cx + Math.cos(shieldAngle) * V.shieldR;
+  const sy = V.cy + Math.sin(shieldAngle) * V.shieldR;
+  const dist = Math.hypot(b.x - sx, b.y - sy);
+  return dist < V.shieldW * 1.1;
+}
+
+function drawBolt(b) {
+  if (b.blocked) return;
+  // draw lightning trail
+  ctx.save();
+  ctx.strokeStyle = '#ffe082';
+  ctx.shadowColor  = '#f7c948';
+  ctx.shadowBlur   = 12;
+  ctx.lineWidth    = 2.5;
+  ctx.beginPath();
+  const pts = [...b.zigzag, { x: b.x, y: b.y }];
+  if (pts.length > 1) {
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i < pts.length; i++) {
+      const nx = pts[i].x + (Math.random()-.5)*6;
+      const ny = pts[i].y + (Math.random()-.5)*6;
+      ctx.lineTo(nx, ny);
+    }
+  }
+  ctx.stroke();
+
+  // bolt head
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.arc(b.x, b.y, b.r, 0, Math.PI*2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// ════════════════════════════════════════
+//  PARTICLES / EXPLOSIONS
+// ════════════════════════════════════════
+function spawnExplosion(x, y, color) {
+  for (let i = 0; i < 22; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 60 + Math.random() * 140;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1, color,
+      size: 2 + Math.random() * 4,
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 120 * dt; // gravity
+    p.life -= dt * 1.8;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+function drawParticles() {
+  for (const p of particles) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, p.life);
+    ctx.fillStyle = p.color;
+    ctx.shadowColor = p.color;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// ════════════════════════════════════════
+//  DRAW HELPERS
+// ════════════════════════════════════════
+function drawBitcoin(x, y, r, rot = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  // coin body
+  const grd = ctx.createRadialGradient(-r*.3,-r*.3,r*.1, 0,0,r);
+  grd.addColorStop(0, '#fff3c0');
+  grd.addColorStop(.4, '#f7c948');
+  grd.addColorStop(1, '#c49a1a');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.fill();
+  // rim
+  ctx.strokeStyle = '#a07010';
+  ctx.lineWidth = r * .12;
+  ctx.stroke();
+  // ₿ symbol
+  ctx.fillStyle = '#8b5e04';
+  ctx.font = `bold ${r*1.1}px Arial`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('₿', 0, 0);
+  ctx.restore();
+}
+
+function drawVault() {
+  const { cx, cy, r } = V;
+  // outer steel ring
+  const grd = ctx.createRadialGradient(cx - r*.3, cy - r*.3, r*.1, cx, cy, r*1.1);
+  grd.addColorStop(0, '#3a4060');
+  grd.addColorStop(.6, '#1a2030');
+  grd.addColorStop(1, '#0d1020');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+
+  // vault door lines
+  ctx.strokeStyle = '#2a3555';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.stroke();
+  ctx.strokeStyle = '#1e2a45';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(cx, cy, r*.75, 0, Math.PI*2); ctx.stroke();
+  // spokes
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a)*r*.75, cy + Math.sin(a)*r*.75);
+    ctx.lineTo(cx + Math.cos(a)*r,     cy + Math.sin(a)*r);
+    ctx.stroke();
+  }
+  // center knob
+  ctx.fillStyle = '#2a3555';
+  ctx.beginPath(); ctx.arc(cx, cy, r*.15, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = '#3af8';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+function drawShield() {
+  const { cx, cy, shieldR, shieldW } = V;
+  const flash = shieldHitFlash > 0;
+  const color = flash ? '#fff' : '#3af';
+  const glow  = flash ? '#fff' : '#0af';
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = flash ? 10 : 6;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = glow;
+  ctx.shadowBlur  = flash ? 40 : 22;
+
+  const arcSpan = shieldW / shieldR; // radians
+  ctx.beginPath();
+  ctx.arc(cx, cy, shieldR, shieldAngle - arcSpan, shieldAngle + arcSpan);
+  ctx.stroke();
+
+  // glow inner line
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#8ef';
+  ctx.shadowBlur  = 6;
+  ctx.beginPath();
+  ctx.arc(cx, cy, shieldR, shieldAngle - arcSpan, shieldAngle + arcSpan);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawBackground() {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#0a0c14';
+  ctx.fillRect(0, 0, W, H);
+
+  // subtle grid
+  ctx.strokeStyle = '#ffffff06';
+  ctx.lineWidth = 1;
+  const gs = 40;
+  for (let x = 0; x < W; x += gs) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = 0; y < H; y += gs) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+
+  // vignette
+  const vg = ctx.createRadialGradient(W/2, H/2, H*.3, W/2, H/2, H*.8);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,0,.55)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y);
+  ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r);
+  ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h);
+  ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r);
+  ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+// ════════════════════════════════════════
+//  INPUT / SHIELD CONTROL
+// ════════════════════════════════════════
+const SHIELD_SPEED = 180; // deg/sec
+
+function updateShield(dt) {
+  if (shieldHitFlash > 0) shieldHitFlash--;
+
+  let targetDeg = shieldDeg;
+
+  // Arrow keys / WASD
+  if (keys['ArrowLeft']  || keys['a'] || keys['A']) shieldDeg -= SHIELD_SPEED * dt;
+  if (keys['ArrowRight'] || keys['d'] || keys['D']) shieldDeg += SHIELD_SPEED * dt;
+  if (keys['ArrowUp']    || keys['w'] || keys['W']) shieldDeg -= SHIELD_SPEED * dt;
+  if (keys['ArrowDown']  || keys['s'] || keys['S']) shieldDeg += SHIELD_SPEED * dt;
+
+  shieldAngle = shieldDeg * Math.PI / 180;
+}
+
+// Touch support
+let touchStart = null;
+canvas.addEventListener('touchstart', e => {
+  touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+}, { passive: true });
+canvas.addEventListener('touchmove', e => {
+  if (!touchStart) return;
+  const dx = e.touches[0].clientX - V.cx;
+  const dy = e.touches[0].clientY - V.cy;
+  shieldDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+  e.preventDefault();
+}, { passive: false });
+
+// ════════════════════════════════════════
+//  HUD
+// ════════════════════════════════════════
+function updateHUD() {
+  scoreEl.textContent = score;
+  levelEl.textContent = level;
+  coinsEl.textContent = coins + ' ₿';
+  const hearts = '♥'.repeat(lives) + '♡'.repeat(Math.max(0, 3 - lives));
+  livesEl.textContent = hearts;
+}
+
+// ════════════════════════════════════════
+//  LEVEL PROGRESSION
+// ════════════════════════════════════════
+let boltInterval  = 3.2;
+
+function updateLevel(dt) {
+  levelTimer += dt;
+  if (levelTimer > 20) {
+    levelTimer = 0;
+    level++;
+    boltInterval = Math.max(.8, boltInterval - .28);
+    updateHUD();
+    // flash level up text
+    particles.length = 0;
+    for (let i = 0; i < 40; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      particles.push({
+        x: V.cx, y: V.cy,
+        vx: Math.cos(angle) * (80 + Math.random()*180),
+        vy: Math.sin(angle) * (80 + Math.random()*180),
+        life: 1.2, color: '#f7c948',
+        size: 3 + Math.random() * 5,
+      });
+    }
+  }
+}
+
+// ════════════════════════════════════════
+//  MAIN LOOP
+// ════════════════════════════════════════
+function gameLoop(ts) {
+  if (state !== 'playing') return;
+  const dt = Math.min((ts - lastTime) / 1000, .05);
+  lastTime = ts;
+
+  // Spawn bolts
+  boltTimer -= dt;
+  if (boltTimer <= 0) {
+    boltTimer = boltInterval * (.7 + Math.random() * .6);
+    spawnBolt();
+  }
+
+  // Spawn extra bolts at higher levels
+  if (level > 3 && Math.random() < dt * level * .05) spawnBolt();
+
+  // Updates
+  updateShield(dt);
+  updateBolts(dt);
+  updateMiners(dt);
+  updateFlyingCoins(dt);
+  updateVaultCoins();
+  updateParticles(dt);
+  updateLevel(dt);
+
+  // Draw
+  drawBackground();
+  drawVaultCoins();
+  drawVault();
+  for (const m of miners) drawMiner(m);
+  for (const c of flyingCoins) drawFlyingCoin(c);
+  for (const b of bolts) drawBolt(b);
+  drawParticles();
+  drawShield();
+
+  requestAnimationFrame(gameLoop);
+}
+
+// ════════════════════════════════════════
+//  GAME FLOW
+// ════════════════════════════════════════
+function startGame() {
+  score = 0; level = 1; lives = 3; coins = 0;
+  bolts = []; particles = []; flyingCoins = []; vaultCoins = [];
+  boltInterval = 3.2; boltTimer = 2; minerTimer = 0; levelTimer = 0;
+  shieldDeg = 270; shieldHitFlash = 0;
+  initPositions();
+  spawnMiners();
+  updateHUD();
+  state = 'playing';
+  document.getElementById('overlay-start').style.display    = 'none';
+  document.getElementById('overlay-gameover').style.display = 'none';
+  lastTime = performance.now();
+  requestAnimationFrame(gameLoop);
+}
+
+function endGame() {
+  state = 'gameover';
+  document.getElementById('gameover-msg').textContent =
+    `Dein Tresor wurde geleert! Score: ${score} | Coins: ${coins} ₿ | Level: ${level}`;
+  document.getElementById('overlay-gameover').style.display = 'flex';
+}
+
+document.getElementById('btn-start').addEventListener('click',   startGame);
+document.getElementById('btn-restart').addEventListener('click', startGame);
+
+// Keyboard start
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && state !== 'playing') startGame();
+});
+
+// Initial draw (title screen)
+drawBackground();
+drawVault();
+</script>
+</body>
+</html>
